@@ -1,0 +1,53 @@
+# Redraws the koi in the profile banner every night (https://github.com/yalongwastaken/git-koi).
+# The banners live on the "koi" branch as a single commit that is replaced on every
+# run, so the daily images never pile up in the history.
+name: Koi
+
+on:
+  schedule:
+    # Just after midnight UTC, so the koi shows the day that just ended.
+    - cron: "20 0 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/koi.yml, .github/koi/**, assets/**]
+
+permissions:
+  contents: write
+
+concurrency: koi
+
+env:
+  # Pinned: --size is not in a release yet (v1.0.2 is the latest).
+  GIT_KOI_REV: 8c4d2e818d84ec279f56dfe7cf91fddfe1b50577
+
+jobs:
+  koi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: ~/git-koi
+          key: git-koi-${{ runner.os }}-${{ runner.arch }}-${{ env.GIT_KOI_REV }}
+      - name: Build git-koi
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: cargo install --locked --git https://github.com/yalongwastaken/git-koi --rev "$GIT_KOI_REV" --root ~/git-koi
+      - name: Draw the koi
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ~/git-koi/bin/git-koi collect "$GITHUB_REPOSITORY_OWNER" --output "$RUNNER_TEMP/snapshot.json"
+          ~/git-koi/bin/git-koi render "$RUNNER_TEMP/snapshot.json" --output-dir "$RUNNER_TEMP/koi" --body white --size 448x256 --scale 1
+          python3 .github/koi/compose.py "$RUNNER_TEMP/koi/koi.gif" "$RUNNER_TEMP/banners"
+      - name: Replace the koi branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch --quiet --orphan koi
+          cp "$RUNNER_TEMP"/banners/banner-*.svg .
+          git add banner-dark.svg banner-light.svg
+          git commit --quiet --message "koi: draw the day's koi"
+          git push --quiet --force origin koi
