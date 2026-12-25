@@ -40,7 +40,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ~/git-koi/bin/git-koi collect "$GITHUB_REPOSITORY_OWNER" --output "$RUNNER_TEMP/snapshot.json"
-          ~/git-koi/bin/git-koi render "$RUNNER_TEMP/snapshot.json" --output-dir "$RUNNER_TEMP/koi" --body asagi --size 448x256 --scale 1
+          ~/git-koi/bin/git-koi render "$RUNNER_TEMP/snapshot.json" --output-dir "$RUNNER_TEMP/koi" --body black --size 448x256 --scale 1
           python3 .github/koi/compose.py "$RUNNER_TEMP/koi/koi.gif" "$RUNNER_TEMP/banners"
       - name: Replace the koi branch
         run: |
